@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Conflict-Free Timetabling — via Graph Coloring</title>
+  <!-- Google Fonts: Instrument Serif & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --paper: #F4F1EA;
+      --paper-dark: #ECE7DC;
+      --ink: #0D0D0D;
+      --ink-muted: #5A564E;
+      --hairline: #D4CFC4;
+      --slot-1: #D9381E; /* Vermilion */
+      --slot-2: #002FA7; /* Klein Blue */
+      --slot-3: #D4A017; /* Acid Ochre */
+      --slot-4: #1B4D3E; /* Forest */
+      --slot-5: #5C1D3A; /* Plum */
+      --slot-6: #3E4A52; /* Raw Slate */
+      --slot-7: #8C3B2B; /* Burnt Sienna */
+      --slot-8: #1F1F1F; /* Charcoal Ink */
+    }
+
+    * {
+      box-sizing: border-box;
+      border-radius: 0px !important;
+      box-shadow: none !important;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--paper);
+      color: var(--ink);
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .font-serif-editorial {
+      font-family: 'Instrument Serif', Georgia, serif;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Subtle archival paper-grain SVG texture overlay */
+    .paper-grain {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      opacity: 0.045;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    }
+
+    /* Hairline grid borders */
+    .border-ink { border-color: var(--ink); }
+    .border-hairline { border-color: var(--hairline); }
+
+    /* Sharp ink inversion buttons */
+    .btn-brutal {
+      border: 1px solid var(--ink);
+      background-color: transparent;
+      color: var(--ink);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 0.5rem 0.85rem;
+      cursor: pointer;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+    .btn-brutal:hover {
+      background-color: var(--ink);
+      color: var(--paper);
+    }
+    .btn-brutal.active {
+      background-color: var(--ink);
+      color: var(--paper);
+    }
+
+    /* Subtle button variant */
+    .btn-subtle {
+      border: 1px solid var(--hairline);
+      background-color: transparent;
+      color: var(--ink);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 0.45rem 0.75rem;
+      cursor: pointer;
+      transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+    }
+    .btn-subtle:hover {
+      border-color: var(--ink);
+      background-color: var(--ink);
+      color: var(--paper);
+    }
+    .btn-subtle.active {
+      border-color: var(--ink);
+      background-color: var(--ink);
+      color: var(--paper);
+    }
+
+    /* Custom minimalist range slider */
+    input[type="range"].brutal-range {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+      width: 100%;
+    }
+    input[type="range"].brutal-range::-webkit-slider-runnable-track {
+      height: 1px;
+      background: var(--ink);
+    }
+    input[type="range"].brutal-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 10px;
+      height: 14px;
+      background: var(--ink);
+      margin-top: -6.5px;
+      border: 1px solid var(--ink);
+    }
+    input[type="range"].brutal-range::-moz-range-track {
+      height: 1px;
+      background: var(--ink);
+    }
+    input[type="range"].brutal-range::-moz-range-thumb {
+      width: 10px;
+      height: 14px;
+      background: var(--ink);
+      border: 1px solid var(--ink);
+    }
+
+    /* Scrollbar styling */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--paper);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--hairline);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--ink);
+    }
+
+    /* Graph node transition */
+    .graph-node circle.node-core {
+      transition: fill 220ms ease, stroke-width 150ms ease, opacity 180ms ease;
+    }
+    .graph-edge {
+      transition: stroke 180ms ease, stroke-width 180ms ease, opacity 180ms ease;
+    }
+    .graph-node {
+      cursor: grab;
+      user-select: none;
+    }
+    .graph-node:active {
+      cursor: grabbing;
+    }
+    .link-mode .graph-node {
+      cursor: crosshair;
+    }
+
+    /* Pulsing active evaluation ring */
+    @keyframes pulseRing {
+      0% { transform: scale(1); opacity: 0.9; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+    .eval-ring {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: pulseRing 0.9s ease-out infinite;
+    }
+
+    /* Slot column hover highlight */
+    .slot-col {
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+    .slot-col:hover {
+      background-color: var(--paper-dark);
+    }
+
+    /* Custom checkbox */
+    .brutal-check {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 13px;
+      height: 13px;
+      border: 1px solid var(--ink);
+      background: transparent;
+      cursor: pointer;
+      display: inline-grid;
+      place-content: center;
+      flex-shrink: 0;
+    }
+    .brutal-check::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      background: var(--ink);
+      transform: scale(0);
+      transition: transform 80ms ease;
+    }
+    .brutal-check:checked::before {
+      transform: scale(1);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Archival Paper Grain Overlay -->
+  <div class="paper-grain" aria-hidden="true"></div>
+
+  <!-- Toast / Message Box (No alert()) -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden border border-ink bg-[#0D0D0D] text-[#F4F1EA] px-4 py-2.5 text-[11px] uppercase tracking-wider"></div>
+
+  <!-- TOP EDITORIAL HEADER -->
+  <header class="w-full border-b border-ink bg-[#F4F1EA]">
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between px-4 sm:px-6 pt-5 pb-4 gap-4">
+      <div>
+        <div class="text-[10px] uppercase tracking-[0.22em] text-[#5A564E] mb-1">
+          JAIN FET &middot; CSBS FIRST SEMESTER &middot; AUG 2026 &ndash; JAN 2027
+        </div>
+        <h1 class="font-serif-editorial text-4xl sm:text-5xl lg:text-6xl leading-[0.92] tracking-[-0.025em] font-normal text-[#0D0D0D]">
+          CSBS <span class="italic">Timetabling</span>
+        </h1>
+        <p class="text-[11px] sm:text-xs uppercase tracking-[0.1em] text-[#5A564E] mt-2">
+          JAIN FET &middot; Sem I &middot; Room 303 &middot; Class Teacher: Dr. Athira Anand
+        </p>
+      </div>
+
+      <!-- Preset Scenario Switcher (Brutalist Segmented Control) -->
+      <div class="flex flex-col items-start lg:items-end gap-1.5">
+        <span class="text-[10px] uppercase tracking-[0.18em] text-[#5A564E]">Dataset / View</span>
+        <div class="flex flex-wrap border border-ink divide-x divide-[#0D0D0D]" role="group" aria-label="Preset Scenarios">
+          <button data-preset="csbs8" class="preset-btn px-3 py-2 text-[11px] uppercase tracking-wider bg-[#0D0D0D] text-[#F4F1EA] transition-colors">
+            CSBS &middot; 8 Courses
+          </button>
+          <button data-preset="csbsLabs" class="preset-btn px-3 py-2 text-[11px] uppercase tracking-wider bg-transparent text-[#0D0D0D] hover:bg-[#0D0D0D] hover:text-[#F4F1EA] transition-colors">
+            CSBS + Labs (11)
+          </button>
+          <button data-preset="weeklyRef" class="preset-btn px-3 py-2 text-[11px] uppercase tracking-wider bg-transparent text-[#0D0D0D] hover:bg-[#0D0D0D] hover:text-[#F4F1EA] transition-colors">
+            Weekly Reference
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FIXED HAIRLINE DISCRETE MATH TELEMETRY STRIP -->
+    <div class="border-t border-ink grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 divide-x divide-[#D4CFC4] text-[11px] bg-[#ECE7DC]/40">
+      <div class="px-4 py-2.5 flex items-baseline justify-between gap-2">
+        <span class="text-[#5A564E] uppercase tracking-wider text-[10px]">|V| Vertices</span>
+        <span id="stat-v" class="font-semibold text-sm">0</span>
+      </div>
+      <div class="px-4 py-2.5 flex items-baseline justify-between gap-2">
+        <span class="text-[#5A564E] uppercase tracking-wider text-[10px]">|E| Edges</span>
+        <span id="stat-e" class="font-semibold text-sm">0</span>
+      </div>
+      <div class="px-4 py-2.5 flex items-baseline justify-between gap-2">
+        <span class="text-[#5A564E] uppercase tracking-wider text-[10px]">&Delta;(G) Max Deg</span>
+        <span id="stat-delta" class="font-semibold text-sm">0</span>
+      </div>
+      <div class="px-4 py-2.5 flex items-baseline justify-between gap-2">
+        <span class="text-[#5A564E] uppercase tracking-wider text-[10px]">k Colors Used</span>
+        <span id="stat-k" class="font-semibold text-sm">0</span>
+      </div>
+      <div class="px-4 py-2.5 flex items-baseline justify-between gap-2">
+        <span class="text-[#5A564E] uppercase tracking-wider text-[10px]">&Delta;(G)+1 Bound</span>
+        <span id="stat-bound" class="font-semibold text-sm">0</span>
+      </div>
+      <div class="px-4 py-2.5 flex items-center justify-between gap-2 col-span-2 sm:col-span-1" id="stat-verify-box">
+        <span id="stat-verify" class="text-[10px] font-semibold uppercase tracking-[0.08em]">
+          0 CONFLICTS &mdash; PROPER COLORING
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN SWISS GRID: 01 / GRAPH + 02 / ENGINE -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 border-b border-ink">
+
+    <!-- LEFT COLUMN: 01 / GRAPH (8 cols on desktop) -->
+    <section class="lg:col-span-8 flex flex-col border-b lg:border-b-0 lg:border-r border-ink">
+      <!-- Panel Header -->
+      <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 border-b border-hairline bg-[#F4F1EA]">
+        <div class="flex items-center gap-3">
+          <span class="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#0D0D0D]">01 / GRAPH</span>
+          <span class="text-[10px] uppercase tracking-wider text-[#5A564E] hidden sm:inline">Conflict Topology Canvas</span>
+        </div>
+
+        <!-- Mode & Layout Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex border border-ink divide-x divide-[#0D0D0D]">
+            <button id="mode-inspect" class="px-2.5 py-1 text-[10px] uppercase tracking-wider bg-[#0D0D0D] text-[#F4F1EA]">
+              Inspect / Drag
+            </button>
+            <button id="mode-link" class="px-2.5 py-1 text-[10px] uppercase tracking-wider bg-transparent text-[#0D0D0D] hover:bg-[#0D0D0D] hover:text-[#F4F1EA]">
+              Link Edge
+            </button>
+          </div>
+          <button id="btn-relayout" class="btn-subtle py-1 px-2.5 text-[10px]">
+            Re-layout
+          </button>
+        </div>
+      </div>
+
+      <!-- SVG Canvas Wrapper -->
+      <div class="relative w-full h-[430px] sm:h-[500px] lg:h-[540px] bg-[#F4F1EA] overflow-hidden" id="graph-container">
+        <!-- Link Mode Helper Banner -->
+        <div id="link-banner" class="hidden absolute top-3 left-3 z-10 border border-ink bg-[#0D0D0D] text-[#F4F1EA] px-3 py-1.5 text-[10px] uppercase tracking-wider">
+          Link Mode: Click two nodes to toggle a conflict edge
+        </div>
+
+        <!-- Interactive SVG -->
+        <svg id="graph-svg" class="w-full h-full block" viewBox="0 0 800 540" preserveAspectRatio="xMidYMid meet">
+          <g id="edges-layer"></g>
+          <g id="nodes-layer"></g>
+        </svg>
+
+        <!-- Node Inspector Strip (Bottom Overlay inside canvas) -->
+        <div id="node-inspector" class="absolute bottom-0 left-0 right-0 border-t border-hairline bg-[#F4F1EA]/95 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+            <span class="text-[10px] uppercase tracking-wider text-[#5A564E]">Selected:</span>
+            <span id="insp-code" class="font-semibold">NONE</span>
+            <span id="insp-desc" class="text-[#5A564E]">Click any node to inspect course metadata &amp; neighbors</span>
+            <span id="insp-meta" class="text-[10px] text-[#0D0D0D]/80 hidden sm:inline"></span>
+          </div>
+          <div class="flex items-center gap-4 text-[10px] uppercase tracking-wider">
+            <span>DEG: <strong id="insp-deg">-</strong></span>
+            <span>SLOT: <strong id="insp-slot">-</strong></span>
+            <button id="btn-delete-node" class="hidden text-[#D9381E] border border-[#D9381E] px-2 py-0.5 hover:bg-[#D9381E] hover:text-[#F4F1EA] transition-colors">
+              Remove Node
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: 02 / ENGINE (4 cols on desktop) -->
+    <aside class="lg:col-span-4 flex flex-col bg-[#F4F1EA]">
+      <!-- Panel Header -->
+      <div class="flex items-center justify-between px-4 py-2.5 border-b border-hairline">
+        <span class="text-[10px] font-semibold uppercase tracking-[0.2em]">02 / ENGINE</span>
+        <span class="text-[10px] uppercase tracking-wider text-[#5A564E]">Algorithm Control</span>
+      </div>
+
+      <!-- Algorithm Selector -->
+      <div class="p-4 border-b border-hairline space-y-2">
+        <label class="block text-[10px] uppercase tracking-[0.16em] text-[#5A564E]">Coloring Strategy</label>
+        <div class="grid grid-cols-1 border border-ink divide-y divide-[#0D0D0D]">
+          <button data-algo="dsatur" class="algo-btn text-left px-3 py-2 text-[11px] bg-[#0D0D0D] text-[#F4F1EA] flex items-center justify-between">
+            <span>DSATUR <span class="opacity-70">(Saturation Degree)</span></span>
+            <span class="text-[9px] uppercase tracking-widest">Optimal</span>
+          </button>
+          <button data-algo="welsh-powell" class="algo-btn text-left px-3 py-2 text-[11px] bg-transparent text-[#0D0D0D] hover:bg-[#0D0D0D] hover:text-[#F4F1EA] flex items-center justify-between">
+            <span>Welsh-Powell <span class="opacity-70">(Max Degree)</span></span>
+            <span class="text-[9px] uppercase tracking-widest">Static</span>
+          </button>
+          <button data-algo="greedy" class="algo-btn text-left px-3 py-2 text-[11px] bg-transparent text-[#0D0D0D] hover:bg-[#0D0D0D] hover:text-[#F4F1EA] flex items-center justify-between">
+            <span>Greedy <span class="opacity-70">(Sequential Order)</span></span>
+            <span class="text-[9px] uppercase tracking-widest">Baseline</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Playback Controls -->
+      <div class="p-4 border-b border-hairline space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] uppercase tracking-[0.16em] text-[#5A564E]">Playback</span>
+          <span id="step-counter" class="text-[10px] font-semibold">STEP 00 / 00</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="btn-play" class="btn-brutal">Play</button>
+          <button id="btn-step" class="btn-brutal">Step &rarr;</button>
+          <button id="btn-reset" class="btn-brutal">Reset</button>
+        </div>
+        <div class="pt-1 flex items-center gap-3">
+          <span class="text-[10px] uppercase tracking-wider text-[#5A564E] whitespace-nowrap">Speed</span>
+          <input id="speed-slider" type="range" min="150" max="1400" step="50" value="600" class="brutal-range" />
+          <span id="speed-label" class="text-[10px] w-12 text-right">600ms</span>
+        </div>
+      </div>
+
+      <!-- Live Execution Log Ticker -->
+      <div class="flex-1 flex flex-col min-h-[160px] border-b border-hairline">
+        <div class="px-4 py-2 border-b border-hairline flex items-center justify-between bg-[#ECE7DC]/40">
+          <span class="text-[10px] uppercase tracking-[0.16em] text-[#5A564E]">Execution Log</span>
+          <button id="btn-clear-log" class="text-[9px] uppercase tracking-wider text-[#5A564E] hover:text-[#0D0D0D]">Clear</button>
+        </div>
+        <div id="exec-log" class="p-3 overflow-y-auto flex-1 max-h-[190px] lg:max-h-[210px] text-[10px] leading-relaxed space-y-1 font-mono-tech">
+          <!-- Log entries injected by JS -->
+        </div>
+      </div>
+
+      <!-- Add New Exam / Event Node -->
+      <div class="p-4 space-y-2.5 bg-[#ECE7DC]/25">
+        <div class="text-[10px] uppercase tracking-[0.16em] text-[#5A564E]">Add Exam / Event Node</div>
+        <div class="grid grid-cols-3 gap-2">
+          <input id="new-node-code" type="text" maxlength="8" placeholder="CODE (e.g. CS404)" class="col-span-1 border border-ink bg-[#F4F1EA] px-2 py-1.5 text-[11px] uppercase focus:outline-none focus:bg-white" />
+          <input id="new-node-desc" type="text" maxlength="32" placeholder="Description (optional)" class="col-span-2 border border-hairline bg-[#F4F1EA] px-2 py-1.5 text-[11px] focus:outline-none focus:border-[#0D0D0D] focus:bg-white" />
+        </div>
+        <div>
+          <div class="text-[9px] uppercase tracking-wider text-[#5A564E] mb-1">Select conflicts with existing nodes:</div>
+          <div id="conflict-checkboxes" class="flex flex-wrap gap-x-3 gap-y-1.5 max-h-[76px] overflow-y-auto pr-1">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+        <button id="btn-add-node" class="btn-brutal w-full py-2">
+          + Add Node &amp; Re-Color
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- BOTTOM SECTION: 03 / SCHEDULE (Timetable & Adjacency Matrix) -->
+  <section class="w-full bg-[#F4F1EA]">
+    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-ink">
+      <div class="flex items-center gap-3">
+        <span class="text-[10px] font-semibold uppercase tracking-[0.2em]">03 / SCHEDULE</span>
+        <span class="text-[10px] uppercase tracking-wider text-[#5A564E] hidden sm:inline">
+          Hover any time slot to highlight its independent set on the graph
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="flex flex-wrap border border-ink divide-x divide-[#0D0D0D]">
+          <button id="view-timetable" class="px-3 py-1.5 text-[10px] uppercase tracking-wider bg-[#0D0D0D] text-[#F4F1EA]">
+            Colored Slots
+          </button>
+          <button id="view-matrix" class="px-3 py-1.5 text-[10px] uppercase tracking-wider bg-transparent text-[#0D0D0D] hover:bg-[#0D0D0D] hover:text-[#F4F1EA]">
+            Adjacency Matrix
+          </button>
+          <button id="view-weekly" class="px-3 py-1.5 text-[10px] uppercase tracking-wider bg-transparent text-[#0D0D0D] hover:bg-[#0D0D0D] hover:text-[#F4F1EA]">
+            Weekly Grid
+          </button>
+        </div>
+        <button id="btn-export-csv" class="btn-brutal py-1.5">
+          Export CSV &darr;
+        </button>
+      </div>
+    </div>
+
+    <!-- Timetable Output View -->
+    <div id="timetable-view" class="w-full overflow-x-auto">
+      <div id="timetable-grid" class="grid grid-flow-col auto-cols-[minmax(210px,1fr)] divide-x divide-[#D4CFC4] min-h-[160px]">
+        <!-- Slot columns injected by JS -->
+      </div>
+    </div>
+
+    <!-- Adjacency Matrix View -->
+    <div id="matrix-view" class="hidden w-full overflow-x-auto p-4">
+      <table id="adj-matrix-table" class="border-collapse text-[11px] font-mono-tech mx-auto">
+        <!-- Matrix injected by JS -->
+      </table>
+    </div>
+
+    <!-- Weekly Timetable Reference View -->
+    <div id="weekly-view" class="hidden w-full overflow-x-auto p-4">
+      <div id="weekly-grid-container" class="min-w-[820px]">
+        <!-- Exact Mon–Fri JAIN CSBS Timetable injected by JS -->
+      </div>
+    </div>
+  </section>
+
+  <!-- Minimalist Editorial Footer -->
+  <footer class="border-t border-ink px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-[10px] uppercase tracking-widest text-[#5A564E] bg-[#ECE7DC]/40">
+    <span>JAIN FET &middot; CSBS Sem I (2026&ndash;27) &middot; Proper Vertex Coloring Guarantees Zero Overlapping Assignments</span>
+    <span>Chromatic Bound: &chi;(G) &le; &Delta;(G) + 1</span>
+  </footer>
+
+  <script>
+    // =====================================================================
+    // 1. HIGH-FASHION PIGMENT PALETTE (Strictly for chromatic classes 1..8)
+    // =====================================================================
+    const SLOT_COLORS = [
+      { id: 0, name: 'UNASSIGNED', hex: '#F4F1EA', text: '#0D0D0D' },
+      { id: 1, name: 'SLOT 01 / VERMILION',   hex: '#D9381E', text: '#F4F1EA' },
+      { id: 2, name: 'SLOT 02 / KLEIN BLUE',  hex: '#002FA7', text: '#F4F1EA' },
+      { id: 3, name: 'SLOT 03 / ACID OCHRE',  hex: '#D4A017', text: '#0D0D0D' },
+      { id: 4, name: 'SLOT 04 / FOREST',      hex: '#1B4D3E', text: '#F4F1EA' },
+      { id: 5, name: 'SLOT 05 / PLUM',        hex: '#5C1D3A', text: '#F4F1EA' },
+      { id: 6, name: 'SLOT 06 / RAW SLATE',   hex: '#3E4A52', text: '#F4F1EA' },
+      { id: 7, name: 'SLOT 07 / RUST',        hex: '#8B3A2B', text: '#F4F1EA' },
+      { id: 8, name: 'SLOT 08 / INK',         hex: '#1F2421', text: '#F4F1EA' }
+    ];
+
+    function getSlotMeta(colorId) {
+      if (colorId <= 0) return SLOT_COLORS[0];
+      if (colorId < SLOT_COLORS.length) return SLOT_COLORS[colorId];
+      // Deterministic fallback for > 8 slots
+      return { id: colorId, name: `SLOT ${String(colorId).padStart(2, '0')}`, hex: '#0D0D0D', text: '#F4F1EA' };
+    }
+
+    // =====================================================================
+    // 2. EXACT DATASET — JAIN UNIVERSITY CSBS FIRST SEMESTER
+    // =====================================================================
+    const CSBS_CORE_NODES = [
+      { id: 'FP',   label: 'FP',   code: '25BSPH03', desc: 'Fundamentals of Physics', ltpe: '2-0-2-3', faculty: 'Dr. Naveen S', room: '303' },
+      { id: 'DM',   label: 'DM',   code: '25BSMA02', desc: 'Discrete Mathematics for Computer Science', ltpe: '3-0-0-3', faculty: 'Dr. Priya Sathish', room: '303' },
+      { id: 'EL',   label: 'EL',   code: '25HSMC05', desc: 'Epistemology Lab', ltpe: '0-0-4-0', faculty: 'Dr. Athira Anand', room: '319' },
+      { id: 'IC',   label: 'IC',   code: '25HSMC03', desc: 'Indian Constitution', ltpe: '2-0-0-3', faculty: 'Dr. Basarat Hussain', room: '303' },
+      { id: 'IPS',  label: 'IPS',  code: '25ESCS01', desc: 'Introduction to Problem Solving', ltpe: '2-0-2-0', faculty: 'Prof. Nadeem Sarwar', room: '303' },
+      { id: 'BCVS', label: 'BCVS', code: '25HSMC07', desc: 'Business Communication and Value Science - I', ltpe: '2-0-0-1', faculty: 'Prof. Monika', room: '303' },
+      { id: 'SPC',  label: 'SPC',  code: '25BSMA03', desc: 'Introductory Topics in Statistics, Probability and Calculus', ltpe: '3-0-0-3', faculty: 'Dr. Vishal Patil', room: '303' },
+      { id: 'PEE',  label: 'PEE',  code: '25ESEE04', desc: 'Principles of Electrical Engineering', ltpe: '2-0-2-0', faculty: 'Dr. Samiran Bhattacharya', room: '303' }
+    ];
+
+    const CSBS_CORE_EDGES = [
+      ['DM', 'IC'], ['DM', 'EL'], ['IPS', 'DM'], ['FP', 'IC'],
+      ['FP', 'DM'], ['FP', 'SPC'], ['FP', 'PEE'], ['BCVS', 'IPS'],
+      ['BCVS', 'SPC'], ['PEE', 'SPC'], ['SPC', 'IPS'], ['EL', 'FP'],
+      ['EL', 'SPC']
+    ];
+
+    const CSBS_LAB_NODES = [
+      { id: 'IPS_LAB', label: 'IPS_L', code: '25ESCS01-L', desc: 'IPS Lab', ltpe: '0-0-2-0', faculty: 'Prof. Nadeem Sarwar', room: '318A' },
+      { id: 'FP_LAB',  label: 'FP_L',  code: '25BSPH03-L', desc: 'Physics Lab', ltpe: '0-0-2-0', faculty: 'Dr. Naveen S', room: 'Physics Lab' },
+      { id: 'PEE_LAB', label: 'PEE_L', code: '25ESEE04-L', desc: 'Electrical Lab', ltpe: '0-0-2-0', faculty: 'Dr. Samiran Bhattacharya', room: 'Electrical Lab' }
+    ];
+
+    const PRESETS = {
+      csbs8: {
+        nodes: CSBS_CORE_NODES,
+        edges: CSBS_CORE_EDGES
+      },
+      csbsLabs: {
+        nodes: [...CSBS_CORE_NODES, ...CSBS_LAB_NODES],
+        edges: [
+          ...CSBS_CORE_EDGES,
+          // Lab vs parent theory + same-day sessions
+          ['IPS_LAB', 'IPS'], ['IPS_LAB', 'DM'], ['IPS_LAB', 'IC'], ['IPS_LAB', 'EL'],
+          ['FP_LAB', 'FP'], ['FP_LAB', 'DM'], ['FP_LAB', 'PEE_LAB'],
+          ['PEE_LAB', 'PEE'], ['PEE_LAB', 'DM'], ['PEE_LAB', 'FP_LAB']
+        ]
+      }
+    };
+
+    // Exact Mon–Fri Weekly Reference Schedule (JAIN FET CSBS Sem I)
+    const WEEKLY_TIMETABLE = [
+      { day: 'Monday',    slots: [{ span: 2, text: 'IPS LAB (318A)' }, { span: 1, text: 'DM' },      { span: 1, text: 'IC' },  { span: 2, text: 'EL (319)' }] },
+      { day: 'Tuesday',   slots: [{ span: 1, text: 'FP' }, { span: 1, text: 'IC' },  { span: 1, text: 'DM' },      { span: 1, text: 'SPC' }, { span: 1, text: 'PEE' }, { span: 1, text: 'Mentoring' }] },
+      { day: 'Wednesday', slots: [{ span: 2, text: 'FP LAB' },         { span: 1, text: 'Library' }, { span: 1, text: 'DM' },  { span: 2, text: 'PEE LAB' }] },
+      { day: 'Thursday',  slots: [{ span: 1, text: 'BCVS' }, { span: 1, text: 'IPS' }, { span: 1, text: 'SPC' },   { span: 1, text: 'FP' },  { span: 2, text: 'EL (319)' }] },
+      { day: 'Friday',    slots: [{ span: 1, text: 'PEE' },  { span: 1, text: 'SPC' }, { span: 1, text: 'BCVS' },  { span: 1, text: 'IPS' }, { span: 2, text: 'Experiential Learning' }] }
+    ];
+
+    // =====================================================================
+    // 3. APPLICATION STATE
+    // =====================================================================
+    const SVG_W = 800;
+    const SVG_H = 540;
+
+    let state = {
+      preset: 'csbs8',
+      nodes: [],
+      edges: [],
+      algorithm: 'dsatur',
+      mode: 'inspect', // 'inspect' | 'link'
+      viewMode: 'timetable', // 'timetable' | 'matrix' | 'weekly'
+      steps: [],
+      stepIndex: 0,
+      isPlaying: false,
+      playTimer: null,
+      speedMs: 600,
+      selectedNodeId: null,
+      linkSourceId: null,
+      hoveredSlot: null,
+      draggingNodeId: null
+    };
+
+    // =====================================================================
+    // 4. UTILITIES & GRAPH HELPERS
+    // =====================================================================
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function getNeighbors(nodeId) {
+      const set = new Set();
+      for (const [u, v] of state.edges) {
+        if (u === nodeId) set.add(v);
+        else if (v === nodeId) set.add(u);
+      }
+      return Array.from(set);
+    }
+
+    function getDegree(nodeId) {
+      return getNeighbors(nodeId).length;
+    }
+
+    function hasEdge(a, b) {
+      return state.edges.some(([u, v]) => (u === a && v === b) || (u === b && v === a));
+    }
+
+    function countConflicts() {
+      let conflicts = 0;
+      const nodeMap = Object.fromEntries(state.nodes.map(n => [n.id, n]));
+      for (const [u, v] of state.edges) {
+        const nu = nodeMap[u];
+        const nv = nodeMap[v];
+        if (nu && nv && nu.color > 0 && nv.color > 0 && nu.color === nv.color) {
+          conflicts++;
+        }
+      }
+      return conflicts;
+    }
+
+    // =====================================================================
+    // 5. GRAPH COLORING ALGORITHMS (Produces step-by-step trace)
+    // =====================================================================
+    function computeColoringSteps(algo) {
+      const nodes = state.nodes.map(n => ({ id: n.id, label: n.label, color: 0 }));
+      const map = Object.fromEntries(nodes.map(n => [n.id, n]));
+      const steps = [];
+
+      function pickLowestColor(nodeId) {
+        const forbidden = new Set();
+        for (const nbrId of getNeighbors(nodeId)) {
+          const c = map[nbrId]?.color || 0;
+          if (c > 0) forbidden.add(c);
+        }
+        let color = 1;
+        while (forbidden.has(color)) color++;
+        return { color, forbidden: Array.from(forbidden).sort((a, b) => a - b) };
+      }
+
+      if (algo === 'greedy') {
+        for (const n of nodes) {
+          const { color, forbidden } = pickLowestColor(n.id);
+          n.color = color;
+          steps.push({
+            nodeId: n.id,
+            label: n.label,
+            color,
+            forbidden,
+            deg: getDegree(n.id),
+            sat: forbidden.length,
+            reason: `Sequential`
+          });
+        }
+      } else if (algo === 'welsh-powell') {
+        const ordered = [...nodes].sort((a, b) => getDegree(b.id) - getDegree(a.id));
+        for (const n of ordered) {
+          const { color, forbidden } = pickLowestColor(n.id);
+          n.color = color;
+          steps.push({
+            nodeId: n.id,
+            label: n.label,
+            color,
+            forbidden,
+            deg: getDegree(n.id),
+            sat: forbidden.length,
+            reason: `deg=${getDegree(n.id)}`
+          });
+        }
+      } else if (algo === 'dsatur') {
+        const uncolored = new Set(nodes.map(n => n.id));
+        while (uncolored.size > 0) {
+          let bestId = null;
+          let bestSat = -1;
+          let bestDeg = -1;
+          for (const id of uncolored) {
+            const nbrColors = new Set();
+            for (const nbrId of getNeighbors(id)) {
+              const c = map[nbrId]?.color || 0;
+              if (c > 0) nbrColors.add(c);
+            }
+            const sat = nbrColors.size;
+            const deg = getDegree(id);
+            if (sat > bestSat || (sat === bestSat && deg > bestDeg)) {
+              bestSat = sat;
+              bestDeg = deg;
+              bestId = id;
+            }
+          }
+          const target = map[bestId];
+          const { color, forbidden } = pickLowestColor(bestId);
+          target.color = color;
+          uncolored.delete(bestId);
+          steps.push({
+            nodeId: bestId,
+            label: target.label,
+            color,
+            forbidden,
+            deg: bestDeg,
+            sat: bestSat,
+            reason: `sat=${bestSat}, deg=${bestDeg}`
+          });
+        }
+      }
+
+      return steps;
+    }
+
+    // Apply current stepIndex to nodes
+    function applyColoringUpTo(index, instant = false) {
+      for (const n of state.nodes) n.color = 0;
+      const limit = Math.min(index, state.steps.length);
+      for (let i = 0; i < limit; i++) {
+        const s = state.steps[i];
+        const node = state.nodes.find(n => n.id === s.nodeId);
+        if (node) node.color = s.color;
+      }
+      state.stepIndex = limit;
+      if (!instant && limit > 0) {
+        const last = state.steps[limit - 1];
+        appendLog(limit, last);
+      }
+      renderAll();
+    }
+
+    function appendLog(stepNum, step) {
+      const log = document.getElementById('exec-log');
+      const meta = getSlotMeta(step.color);
+      const row = document.createElement('div');
+      row.className = 'flex items-start gap-2 border-b border-[#D4CFC4]/60 pb-1';
+      row.innerHTML = `
+        <span class="inline-block w-2 h-2 mt-1 flex-shrink-0" style="background:${meta.hex}"></span>
+        <span class="break-words">
+          <strong>STEP ${String(stepNum).padStart(2, '0')}</strong> &rarr;
+          V[<strong>${step.label}</strong>]
+          <span class="text-[#5A564E]">(${step.reason})</span>
+          assigned <strong>SLOT_${String(step.color).padStart(2, '0')}</strong>
+        </span>
+      `;
+      log.appendChild(row);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function rebuildSchedule(autoComplete = true) {
+      stopPlayback();
+      state.steps = computeColoringSteps(state.algorithm);
+      document.getElementById('exec-log').innerHTML = '';
+      if (autoComplete) {
+        state.steps.forEach((s, i) => appendLog(i + 1, s));
+        applyColoringUpTo(state.steps.length, true);
+      } else {
+        applyColoringUpTo(0, true);
+        const log = document.getElementById('exec-log');
+        log.innerHTML = `<div class="text-[#5A564E] italic">Ready. Press PLAY or STEP to execute ${state.algorithm.toUpperCase()}.</div>`;
+      }
+    }
+
+    // =====================================================================
+    // 6. FORCE-DIRECTED LAYOUT
+    // =====================================================================
+    function initializeNodePositions() {
+      const cx = SVG_W / 2;
+      const cy = (SVG_H - 40) / 2;
+      const radius = Math.min(SVG_W, SVG_H) * 0.34;
+      state.nodes.forEach((n, i) => {
+        const angle = (i / Math.max(1, state.nodes.length)) * Math.PI * 2 - Math.PI / 2;
+        n.x = cx + Math.cos(angle) * radius + (Math.random() - 0.5) * 18;
+        n.y = cy + Math.sin(angle) * radius + (Math.random() - 0.5) * 18;
+        n.vx = 0;
+        n.vy = 0;
+      });
+    }
+
+    function runForceLayout(iterations = 140) {
+      const cx = SVG_W / 2;
+      const cy = (SVG_H - 44) / 2;
+      const repulsion = 7800;
+      const springLen = 135;
+      const springK = 0.045;
+      const padX = 56;
+      const padTop = 48;
+      const padBottom = 78;
+
+      for (let iter = 0; iter < iterations; iter++) {
+        // Repulsion between all pairs
+        for (let i = 0; i < state.nodes.length; i++) {
+          const a = state.nodes[i];
+          for (let j = i + 1; j < state.nodes.length; j++) {
+            const b = state.nodes[j];
+            let dx = b.x - a.x;
+            let dy = b.y - a.y;
+            let distSq = dx * dx + dy * dy + 0.1;
+            let dist = Math.sqrt(distSq);
+            let force = repulsion / distSq;
+            let fx = (dx / dist) * force;
+            let fy = (dy / dist) * force;
+            a.vx -= fx; a.vy -= fy;
+            b.vx += fx; b.vy += fy;
+          }
+        }
+        // Spring attraction along edges
+        const map = Object.fromEntries(state.nodes.map(n => [n.id, n]));
+        for (const [u, v] of state.edges) {
+          const a = map[u];
+          const b = map[v];
+          if (!a || !b) continue;
+          let dx = b.x - a.x;
+          let dy = b.y - a.y;
+          let dist = Math.sqrt(dx * dx + dy * dy) || 0.1;
+          let force = (dist - springLen) * springK;
+          let fx = (dx / dist) * force;
+          let fy = (dy / dist) * force;
+          a.vx += fx; a.vy += fy;
+          b.vx -= fx; b.vy -= fy;
+        }
+        // Center gravity + damping + bounds
+        for (const n of state.nodes) {
+          n.vx += (cx - n.x) * 0.012;
+          n.vy += (cy - n.y) * 0.012;
+          n.vx *= 0.82;
+          n.vy *= 0.82;
+          n.x = Math.max(padX, Math.min(SVG_W - padX, n.x + n.vx));
+          n.y = Math.max(padTop, Math.min(SVG_H - padBottom, n.y + n.vy));
+        }
+      }
+    }
+
+    // =====================================================================
+    // 7. RENDERING
+    // =====================================================================
+    function renderAll() {
+      renderTelemetry();
+      renderGraph();
+      renderInspector();
+      renderCheckboxes();
+      if (state.viewMode === 'timetable') {
+        renderTimetable();
+      } else if (state.viewMode === 'matrix') {
+        renderAdjacencyMatrix();
+      } else if (state.viewMode === 'weekly') {
+        renderWeeklyGrid();
+      }
+      document.getElementById('step-counter').textContent =
+        `STEP ${String(state.stepIndex).padStart(2, '0')} / ${String(state.steps.length).padStart(2, '0')}`;
+    }
+
+    function renderTelemetry() {
+      const V = state.nodes.length;
+      const E = state.edges.length;
+      const maxDeg = V === 0 ? 0 : Math.max(...state.nodes.map(n => getDegree(n.id)));
+      const usedColors = new Set(state.nodes.map(n => n.color).filter(c => c > 0)).size;
+      const conflicts = countConflicts();
+
+      document.getElementById('stat-v').textContent = V;
+      document.getElementById('stat-e').textContent = E;
+      document.getElementById('stat-delta').textContent = maxDeg;
+      document.getElementById('stat-k').textContent = usedColors;
+      document.getElementById('stat-bound').textContent = maxDeg + 1;
+
+      const box = document.getElementById('stat-verify-box');
+      const txt = document.getElementById('stat-verify');
+      if (conflicts === 0) {
+        box.style.backgroundColor = 'transparent';
+        box.style.color = '#1B4D3E';
+        txt.textContent = '0 CONFLICTS — VALID';
+      } else {
+        box.style.backgroundColor = '#D9381E';
+        box.style.color = '#F4F1EA';
+        txt.textContent = `${conflicts} CONFLICT${conflicts > 1 ? 'S' : ''} DETECTED`;
+      }
+    }
+
+    function renderGraph() {
+      const svg = document.getElementById('graph-svg');
+      const edgesLayer = document.getElementById('edges-layer');
+      const nodesLayer = document.getElementById('nodes-layer');
+      svg.classList.toggle('link-mode', state.mode === 'link');
+
+      const map = Object.fromEntries(state.nodes.map(n => [n.id, n]));
+      const activeEvalId = (state.stepIndex > 0 && state.stepIndex <= state.steps.length && state.isPlaying)
+        ? state.steps[state.stepIndex - 1].nodeId
+        : null;
+
+      // Render Edges
+      edgesLayer.innerHTML = '';
+      for (const [u, v] of state.edges) {
+        const a = map[u];
+        const b = map[v];
+        if (!a || !b) continue;
+        const isConflict = a.color > 0 && b.color > 0 && a.color === b.color;
+        const isConnectedToSelected = state.selectedNodeId && (u === state.selectedNodeId || v === state.selectedNodeId);
+
+        let stroke = '#B9B3A6';
+        let strokeWidth = 1.1;
+        let opacity = 1;
+
+        if (isConflict) {
+          stroke = '#D9381E';
+          strokeWidth = 2.6;
+        } else if (isConnectedToSelected) {
+          stroke = '#0D0D0D';
+          strokeWidth = 2.2;
+        } else if (state.hoveredSlot !== null) {
+          opacity = 0.2;
+        } else if (state.selectedNodeId) {
+          opacity = 0.25;
+        }
+
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', a.x);
+        line.setAttribute('y1', a.y);
+        line.setAttribute('x2', b.x);
+        line.setAttribute('y2', b.y);
+        line.setAttribute('stroke', stroke);
+        line.setAttribute('stroke-width', strokeWidth);
+        line.setAttribute('opacity', opacity);
+        line.setAttribute('class', 'graph-edge');
+        edgesLayer.appendChild(line);
+      }
+
+      // Render Nodes
+      nodesLayer.innerHTML = '';
+      const selectedNeighbors = state.selectedNodeId ? new Set(getNeighbors(state.selectedNodeId)) : null;
+
+      for (const n of state.nodes) {
+        const meta = getSlotMeta(n.color);
+        const deg = getDegree(n.id);
+        const isSelected = state.selectedNodeId === n.id;
+        const isLinkSource = state.linkSourceId === n.id;
+        const isEval = activeEvalId === n.id;
+
+        let opacity = 1;
+        if (state.hoveredSlot !== null) {
+          opacity = n.color === state.hoveredSlot ? 1 : 0.18;
+        } else if (state.selectedNodeId && !isSelected && !selectedNeighbors.has(n.id)) {
+          opacity = 0.35;
+        }
+
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('class', 'graph-node');
+        g.setAttribute('transform', `translate(${n.x}, ${n.y})`);
+        g.setAttribute('opacity', opacity);
+        g.dataset.id = n.id;
+
+        // Pulsing evaluation ring during playback
+        if (isEval) {
+          const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          ring.setAttribute('r', 27);
+          ring.setAttribute('fill', 'none');
+          ring.setAttribute('stroke', meta.hex);
+          ring.setAttribute('stroke-width', 2);
+          ring.setAttribute('class', 'eval-ring');
+          g.appendChild(ring);
+        }
+
+        // Outer crisp border for selected / link source
+        if (isSelected || isLinkSource) {
+          const halo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          halo.setAttribute('r', 31);
+          halo.setAttribute('fill', 'none');
+          halo.setAttribute('stroke', '#0D0D0D');
+          halo.setAttribute('stroke-width', 1.5);
+          halo.setAttribute('stroke-dasharray', isLinkSource ? '3 2' : 'none');
+          g.appendChild(halo);
+        }
+
+        // Main sharp geometric circle
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('r', 25);
+        circle.setAttribute('fill', meta.hex);
+        circle.setAttribute('stroke', '#0D0D0D');
+        circle.setAttribute('stroke-width', isSelected ? 2 : 1.2);
+        circle.setAttribute('class', 'node-core');
+        g.appendChild(circle);
+
+        // Node Code Label
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        text.setAttribute('text-anchor', 'middle');
+        text.setAttribute('dominant-baseline', 'central');
+        text.setAttribute('fill', meta.text);
+        text.setAttribute('font-family', 'JetBrains Mono, monospace');
+        text.setAttribute('font-size', n.label.length > 5 ? '9.5' : '10.5');
+        text.setAttribute('font-weight', '600');
+        text.setAttribute('letter-spacing', '0.02em');
+        text.textContent = n.label;
+        g.appendChild(text);
+
+        // Tiny degree indicator badge
+        const degRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        degRect.setAttribute('x', 13);
+        degRect.setAttribute('y', -28);
+        degRect.setAttribute('width', 16);
+        degRect.setAttribute('height', 14);
+        degRect.setAttribute('fill', '#F4F1EA');
+        degRect.setAttribute('stroke', '#0D0D0D');
+        degRect.setAttribute('stroke-width', 1);
+        g.appendChild(degRect);
+
+        const degText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        degText.setAttribute('x', 21);
+        degText.setAttribute('y', -21);
+        degText.setAttribute('text-anchor', 'middle');
+        degText.setAttribute('dominant-baseline', 'central');
+        degText.setAttribute('fill', '#0D0D0D');
+        degText.setAttribute('font-family', 'JetBrains Mono, monospace');
+        degText.setAttribute('font-size', '8.5');
+        degText.setAttribute('font-weight', '600');
+        degText.textContent = deg;
+        g.appendChild(degText);
+
+        // Pointer events for drag / inspect / link
+        g.addEventListener('pointerdown', (e) => onNodePointerDown(e, n.id));
+        nodesLayer.appendChild(g);
+      }
+    }
+
+    function renderInspector() {
+      const codeEl = document.getElementById('insp-code');
+      const descEl = document.getElementById('insp-desc');
+      const metaEl = document.getElementById('insp-meta');
+      const degEl = document.getElementById('insp-deg');
+      const slotEl = document.getElementById('insp-slot');
+      const delBtn = document.getElementById('btn-delete-node');
+
+      if (!state.selectedNodeId) {
+        codeEl.textContent = 'NONE';
+        descEl.textContent = 'Click any node to inspect course metadata & neighbors';
+        metaEl.textContent = '';
+        degEl.textContent = '-';
+        slotEl.textContent = '-';
+        delBtn.classList.add('hidden');
+        return;
+      }
+
+      const node = state.nodes.find(n => n.id === state.selectedNodeId);
+      if (!node) return;
+      const meta = getSlotMeta(node.color);
+      codeEl.textContent = node.code ? `${node.label} (${node.code})` : node.label;
+      descEl.textContent = node.desc || 'Scheduled item';
+      const details = [];
+      if (node.ltpe) details.push(`LTPE: ${node.ltpe}`);
+      if (node.faculty) details.push(node.faculty);
+      if (node.room) details.push(`RM ${node.room}`);
+      metaEl.textContent = details.length ? `· ${details.join(' · ')}` : '';
+      degEl.textContent = getDegree(node.id);
+      slotEl.textContent = node.color > 0 ? `SLOT_${String(node.color).padStart(2, '0')}` : 'UNASSIGNED';
+      slotEl.style.color = node.color > 0 ? meta.hex : '#5A564E';
+      delBtn.classList.remove('hidden');
+    }
+
+    function renderTimetable() {
+      const grid = document.getElementById('timetable-grid');
+      const maxSlot = Math.max(0, ...state.nodes.map(n => n.color));
+      grid.innerHTML = '';
+
+      if (maxSlot === 0) {
+        grid.innerHTML = `<div class="p-8 text-center text-[11px] uppercase tracking-wider text-[#5A564E] w-full">No time slots assigned yet. Press PLAY or STEP in 02 / ENGINE.</div>`;
+        return;
+      }
+
+      for (let s = 1; s <= maxSlot; s++) {
+        const meta = getSlotMeta(s);
+        const members = state.nodes.filter(n => n.color === s);
+        const col = document.createElement('div');
+        col.className = 'slot-col flex flex-col border-b border-hairline';
+        col.addEventListener('mouseenter', () => {
+          state.hoveredSlot = s;
+          renderGraph();
+        });
+        col.addEventListener('mouseleave', () => {
+          state.hoveredSlot = null;
+          renderGraph();
+        });
+
+        const header = document.createElement('div');
+        header.className = 'px-3 py-2.5 flex items-center justify-between border-b border-ink';
+        header.style.backgroundColor = meta.hex;
+        header.style.color = meta.text;
+        header.innerHTML = `
+          <span class="text-[10px] font-semibold tracking-wider uppercase">${meta.name}</span>
+          <span class="text-[10px]">${members.length}</span>
+        `;
+        col.appendChild(header);
+
+        const body = document.createElement('div');
+        body.className = 'p-3 space-y-2 flex-1';
+        if (members.length === 0) {
+          body.innerHTML = `<div class="text-[10px] text-[#5A564E] italic">Empty</div>`;
+        } else {
+          for (const m of members) {
+            const card = document.createElement('div');
+            card.className = 'border border-hairline bg-[#F4F1EA] px-2.5 py-2 cursor-pointer hover:border-[#0D0D0D] transition-colors';
+            card.innerHTML = `
+              <div class="text-[11px] font-semibold flex items-center justify-between">
+                <span>${m.label} ${m.code ? `<span class="text-[9px] text-[#5A564E] font-normal">${m.code}</span>` : ''}</span>
+                <span class="text-[9px] text-[#5A564E]">d=${getDegree(m.id)}</span>
+              </div>
+              <div class="text-[10px] text-[#0D0D0D]/80 truncate mt-0.5">${m.desc || ''}</div>
+              ${m.faculty || m.room ? `<div class="text-[9px] text-[#5A564E] truncate mt-0.5">${m.faculty || ''}${m.room ? ` &middot; Rm ${m.room}` : ''}</div>` : ''}
+            `;
+            card.addEventListener('click', () => {
+              state.selectedNodeId = m.id;
+              renderAll();
+            });
+            body.appendChild(card);
+          }
+        }
+        col.appendChild(body);
+        grid.appendChild(col);
+      }
+    }
+
+    function renderAdjacencyMatrix() {
+      const table = document.getElementById('adj-matrix-table');
+      table.innerHTML = '';
+      if (state.nodes.length === 0) return;
+
+      const thead = document.createElement('thead');
+      const hr = document.createElement('tr');
+      hr.innerHTML = `<th class="border border-hairline px-2 py-1 bg-[#ECE7DC]"></th>` +
+        state.nodes.map((n, ci) => `<th data-col="${ci}" class="matrix-col-hdr border border-hairline px-2 py-1 bg-[#ECE7DC] text-[10px] font-semibold transition-colors">${n.label}</th>`).join('');
+      thead.appendChild(hr);
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      state.nodes.forEach((r, ri) => {
+        const tr = document.createElement('tr');
+        let html = `<th data-row="${ri}" class="matrix-row-hdr border border-hairline px-2 py-1 bg-[#ECE7DC] text-[10px] font-semibold text-left transition-colors">${r.label}</th>`;
+        state.nodes.forEach((c, ci) => {
+          const adj = hasEdge(r.id, c.id);
+          const diag = r.id === c.id;
+          if (diag) {
+            html += `<td data-row="${ri}" data-col="${ci}" class="matrix-cell border border-hairline px-2 py-1 text-center text-[#B9B3A6]">&mdash;</td>`;
+          } else if (adj) {
+            html += `<td data-row="${ri}" data-col="${ci}" class="matrix-cell border border-hairline px-2 py-1 text-center bg-[#0D0D0D] text-[#F4F1EA] font-semibold">1</td>`;
+          } else {
+            html += `<td data-row="${ri}" data-col="${ci}" class="matrix-cell border border-hairline px-2 py-1 text-center text-[#8C877C]">0</td>`;
+          }
+        });
+        tr.innerHTML = html;
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+
+      // Hover crosshairs
+      table.querySelectorAll('.matrix-cell').forEach(cell => {
+        cell.addEventListener('mouseenter', () => {
+          const r = cell.dataset.row;
+          const c = cell.dataset.col;
+          table.querySelectorAll('.matrix-col-hdr, .matrix-row-hdr').forEach(h => {
+            h.style.backgroundColor = '#ECE7DC';
+            h.style.color = '#0D0D0D';
+          });
+          const ch = table.querySelector(`.matrix-col-hdr[data-col="${c}"]`);
+          const rh = table.querySelector(`.matrix-row-hdr[data-row="${r}"]`);
+          if (ch) { ch.style.backgroundColor = '#0D0D0D'; ch.style.color = '#F4F1EA'; }
+          if (rh) { rh.style.backgroundColor = '#0D0D0D'; rh.style.color = '#F4F1EA'; }
+        });
+        cell.addEventListener('mouseleave', () => {
+          table.querySelectorAll('.matrix-col-hdr, .matrix-row-hdr').forEach(h => {
+            h.style.backgroundColor = '#ECE7DC';
+            h.style.color = '#0D0D0D';
+          });
+        });
+      });
+    }
+
+    function renderWeeklyGrid() {
+      const container = document.getElementById('weekly-grid-container');
+      const headers = ['DAY', '8:45–9:45', '9:45–10:45', '10:45–11:00', '11:00–12:00', '12:00–12:50', '12:50–1:50', '1:50–2:50', '2:50–3:50'];
+      let html = `
+        <div class="mb-2 flex items-center justify-between text-[10px] uppercase tracking-wider text-[#5A564E]">
+          <span>JAIN FET &middot; CSBS FIRST SEMESTER &middot; ROOM 303 &middot; ORIGINAL WEEKLY TIMETABLE</span>
+          <span>CLASS TEACHER: DR. ATHIRA ANAND</span>
+        </div>
+        <table class="w-full border-collapse border border-ink text-[11px] font-mono-tech">
+          <thead>
+            <tr class="bg-[#0D0D0D] text-[#F4F1EA]">
+              ${headers.map(h => `<th class="border border-ink px-2.5 py-2 text-[10px] uppercase tracking-wider font-semibold">${h}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+      `;
+
+      WEEKLY_TIMETABLE.forEach((row, idx) => {
+        html += `<tr>`;
+        html += `<td class="border border-hairline bg-[#ECE7DC] px-3 py-2.5 font-semibold uppercase text-[10px] tracking-wider">${row.day}</td>`;
+        // First two morning slots
+        let slotIdx = 0;
+        let used = 0;
+        while (used < 2 && slotIdx < row.slots.length) {
+          const s = row.slots[slotIdx++];
+          html += `<td colspan="${s.span}" class="border border-hairline px-2.5 py-2.5 text-center font-medium">${s.text}</td>`;
+          used += s.span;
+        }
+        // Short Break column (rowspan 5 on first row)
+        if (idx === 0) {
+          html += `<td rowspan="5" class="border border-hairline bg-[#ECE7DC]/70 px-1 py-2 text-center text-[9px] uppercase tracking-[0.2em] text-[#5A564E]" style="writing-mode: vertical-rl; transform: rotate(180deg);">SHORT BREAK</td>`;
+        }
+        // 11:00–12:00 slot
+        if (slotIdx < row.slots.length) {
+          const s = row.slots[slotIdx++];
+          html += `<td colspan="${s.span}" class="border border-hairline px-2.5 py-2.5 text-center font-medium">${s.text}</td>`;
+        }
+        // Lunch column (rowspan 5 on first row)
+        if (idx === 0) {
+          html += `<td rowspan="5" class="border border-hairline bg-[#ECE7DC]/70 px-1 py-2 text-center text-[9px] uppercase tracking-[0.2em] text-[#5A564E]" style="writing-mode: vertical-rl; transform: rotate(180deg);">LUNCH</td>`;
+        }
+        // Remaining afternoon slots
+        while (slotIdx < row.slots.length) {
+          const s = row.slots[slotIdx++];
+          html += `<td colspan="${s.span}" class="border border-hairline px-2.5 py-2.5 text-center font-medium">${s.text}</td>`;
+        }
+        html += `</tr>`;
+      });
+
+      html += `</tbody></table>`;
+      container.innerHTML = html;
+    }
+
+    function renderCheckboxes() {
+      const wrap = document.getElementById('conflict-checkboxes');
+      wrap.innerHTML = '';
+      for (const n of state.nodes) {
+        const label = document.createElement('label');
+        label.className = 'inline-flex items-center gap-1.5 text-[10px] cursor-pointer';
+        label.innerHTML = `<input type="checkbox" class="brutal-check conflict-cb" value="${n.id}" /><span>${n.label}</span>`;
+        wrap.appendChild(label);
+      }
+    }
+
+    // =====================================================================
+    // 8. INTERACTIONS: DRAG, INSPECT, LINK EDGE
+    // =====================================================================
+    function getSvgPoint(e) {
+      const svg = document.getElementById('graph-svg');
+      const pt = svg.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      return pt.matrixTransform(svg.getScreenCTM().inverse());
+    }
+
+    function onNodePointerDown(e, nodeId) {
+      e.stopPropagation();
+
+      if (state.mode === 'link') {
+        if (!state.linkSourceId) {
+          state.linkSourceId = nodeId;
+          renderGraph();
+          return;
+        }
+        if (state.linkSourceId === nodeId) {
+          state.linkSourceId = null;
+          renderGraph();
+          return;
+        }
+        // Toggle edge between linkSourceId and nodeId
+        const a = state.linkSourceId;
+        const b = nodeId;
+        const idx = state.edges.findIndex(([u, v]) => (u === a && v === b) || (u === b && v === a));
+        if (idx >= 0) {
+          state.edges.splice(idx, 1);
+          showToast(`Removed conflict edge ${a} — ${b}`);
+        } else {
+          state.edges.push([a, b]);
+          showToast(`Added conflict edge ${a} — ${b}`);
+        }
+        state.linkSourceId = null;
+        rebuildSchedule(true);
+        return;
+      }
+
+      // Inspect / Drag mode
+      state.selectedNodeId = nodeId;
+      state.draggingNodeId = nodeId;
+      renderAll();
+    }
+
+    window.addEventListener('pointermove', (e) => {
+      if (!state.draggingNodeId || state.mode !== 'inspect') return;
+      const pt = getSvgPoint(e);
+      const node = state.nodes.find(n => n.id === state.draggingNodeId);
+      if (!node) return;
+      node.x = Math.max(36, Math.min(SVG_W - 36, pt.x));
+      node.y = Math.max(36, Math.min(SVG_H - 68, pt.y));
+      renderGraph();
+    });
+
+    window.addEventListener('pointerup', () => {
+      state.draggingNodeId = null;
+    });
+
+    document.getElementById('graph-svg').addEventListener('pointerdown', () => {
+      if (state.mode === 'inspect') {
+        state.selectedNodeId = null;
+        renderAll();
+      }
+    });
+
+    // =====================================================================
+    // 9. PLAYBACK CONTROLS
+    // =====================================================================
+    function stopPlayback() {
+      state.isPlaying = false;
+      clearInterval(state.playTimer);
+      state.playTimer = null;
+      document.getElementById('btn-play').textContent = 'Play';
+    }
+
+    function startPlayback() {
+      if (state.stepIndex >= state.steps.length) {
+        document.getElementById('exec-log').innerHTML = '';
+        applyColoringUpTo(0, true);
+      }
+      state.isPlaying = true;
+      document.getElementById('btn-play').textContent = 'Pause';
+      state.playTimer = setInterval(() => {
+        if (state.stepIndex < state.steps.length) {
+          applyColoringUpTo(state.stepIndex + 1, false);
+        } else {
+          stopPlayback();
+        }
+      }, state.speedMs);
+    }
+
+    document.getElementById('btn-play').addEventListener('click', () => {
+      if (state.isPlaying) stopPlayback();
+      else startPlayback();
+    });
+
+    document.getElementById('btn-step').addEventListener('click', () => {
+      stopPlayback();
+      if (state.stepIndex < state.steps.length) {
+        applyColoringUpTo(state.stepIndex + 1, false);
+      } else {
+        showToast('Coloring complete. Press Reset to replay.');
+      }
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      stopPlayback();
+      document.getElementById('exec-log').innerHTML =
+        `<div class="text-[#5A564E] italic">Reset complete. Press PLAY or STEP to execute ${state.algorithm.toUpperCase()}.</div>`;
+      applyColoringUpTo(0, true);
+    });
+
+    document.getElementById('speed-slider').addEventListener('input', (e) => {
+      state.speedMs = Number(e.target.value);
+      document.getElementById('speed-label').textContent = `${state.speedMs}ms`;
+      if (state.isPlaying) {
+        stopPlayback();
+        startPlayback();
+      }
+    });
+
+    document.getElementById('btn-clear-log').addEventListener('click', () => {
+      document.getElementById('exec-log').innerHTML = '';
+    });
+
+    // =====================================================================
+    // 10. PRESETS, ALGORITHMS, MODES, VIEWS
+    // =====================================================================
+    function loadPreset(presetKey) {
+      const p = PRESETS[presetKey];
+      if (!p) return;
+      state.preset = presetKey;
+      state.nodes = p.nodes.map(n => ({ ...n, x: 0, y: 0, vx: 0, vy: 0, color: 0 }));
+      state.edges = p.edges.map(([u, v]) => [u, v]);
+      state.selectedNodeId = null;
+      state.linkSourceId = null;
+      initializeNodePositions();
+      runForceLayout(150);
+      rebuildSchedule(true);
+    }
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.preset-btn').forEach(b => {
+          b.classList.remove('bg-[#0D0D0D]', 'text-[#F4F1EA]');
+          b.classList.add('bg-transparent', 'text-[#0D0D0D]');
+        });
+        btn.classList.add('bg-[#0D0D0D]', 'text-[#F4F1EA]');
+        btn.classList.remove('bg-transparent', 'text-[#0D0D0D]');
+        const key = btn.dataset.preset;
+        if (key === 'weeklyRef') {
+          switchScheduleView('weekly');
+          document.getElementById('timetable-view').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } else {
+          loadPreset(key);
+          if (state.viewMode === 'weekly') switchScheduleView('timetable');
+        }
+      });
+    });
+
+    document.querySelectorAll('.algo-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.algo-btn').forEach(b => {
+          b.classList.remove('bg-[#0D0D0D]', 'text-[#F4F1EA]');
+          b.classList.add('bg-transparent', 'text-[#0D0D0D]');
+        });
+        btn.classList.add('bg-[#0D0D0D]', 'text-[#F4F1EA]');
+        btn.classList.remove('bg-transparent', 'text-[#0D0D0D]');
+        state.algorithm = btn.dataset.algo;
+        rebuildSchedule(true);
+      });
+    });
+
+    document.getElementById('mode-inspect').addEventListener('click', () => {
+      state.mode = 'inspect';
+      state.linkSourceId = null;
+      document.getElementById('mode-inspect').classList.add('bg-[#0D0D0D]', 'text-[#F4F1EA]');
+      document.getElementById('mode-link').classList.remove('bg-[#0D0D0D]', 'text-[#F4F1EA]');
+      document.getElementById('link-banner').classList.add('hidden');
+      renderGraph();
+    });
+
+    document.getElementById('mode-link').addEventListener('click', () => {
+      state.mode = 'link';
+      state.selectedNodeId = null;
+      document.getElementById('mode-link').classList.add('bg-[#0D0D0D]', 'text-[#F4F1EA]');
+      document.getElementById('mode-inspect').classList.remove('bg-[#0D0D0D]', 'text-[#F4F1EA]');
+      document.getElementById('link-banner').classList.remove('hidden');
+      renderGraph();
+    });
+
+    function switchScheduleView(mode) {
+      state.viewMode = mode;
+      const buttons = {
+        timetable: document.getElementById('view-timetable'),
+        matrix: document.getElementById('view-matrix'),
+        weekly: document.getElementById('view-weekly')
+      };
+      const views = {
+        timetable: document.getElementById('timetable-view'),
+        matrix: document.getElementById('matrix-view'),
+        weekly: document.getElementById('weekly-view')
+      };
+      Object.keys(buttons).forEach(k => {
+        buttons[k].classList.toggle('bg-[#0D0D0D]', k === mode);
+        buttons[k].classList.toggle('text-[#F4F1EA]', k === mode);
+        views[k].classList.toggle('hidden', k !== mode);
+      });
+      if (mode === 'timetable') renderTimetable();
+      else if (mode === 'matrix') renderAdjacencyMatrix();
+      else if (mode === 'weekly') renderWeeklyGrid();
+    }
+
+    document.getElementById('view-timetable').addEventListener('click', () => switchScheduleView('timetable'));
+    document.getElementById('view-matrix').addEventListener('click', () => switchScheduleView('matrix'));
+    document.getElementById('view-weekly').addEventListener('click', () => switchScheduleView('weekly'));
+
+    // =====================================================================
+    // 11. ADD / REMOVE NODE & CSV EXPORT
+    // =====================================================================
+    document.getElementById('btn-add-node').addEventListener('click', () => {
+      const codeInput = document.getElementById('new-node-code');
+      const descInput = document.getElementById('new-node-desc');
+      const raw = codeInput.value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      if (!raw) {
+        showToast('Please enter a valid node code (e.g. CS404)');
+        return;
+      }
+      if (state.nodes.some(n => n.id === raw || n.label === raw)) {
+        showToast(`Node "${raw}" already exists.`);
+        return;
+      }
+      const checked = Array.from(document.querySelectorAll('.conflict-cb:checked')).map(cb => cb.value);
+      state.nodes.push({
+        id: raw,
+        label: raw,
+        desc: descInput.value.trim() || 'Custom Event',
+        x: SVG_W / 2 + (Math.random() - 0.5) * 60,
+        y: SVG_H / 2 + (Math.random() - 0.5) * 60,
+        vx: 0, vy: 0, color: 0
+      });
+      for (const targetId of checked) {
+        state.edges.push([raw, targetId]);
+      }
+      codeInput.value = '';
+      descInput.value = '';
+      runForceLayout(80);
+      rebuildSchedule(true);
+      showToast(`Added ${raw} with ${checked.length} conflict(s).`);
+    });
+
+    document.getElementById('btn-delete-node').addEventListener('click', () => {
+      if (!state.selectedNodeId) return;
+      const id = state.selectedNodeId;
+      state.nodes = state.nodes.filter(n => n.id !== id);
+      state.edges = state.edges.filter(([u, v]) => u !== id && v !== id);
+      state.selectedNodeId = null;
+      rebuildSchedule(true);
+      showToast(`Removed node ${id}.`);
+    });
+
+    document.getElementById('btn-export-csv').addEventListener('click', () => {
+      const rows = [['Time Slot', 'Slot Name', 'Label', 'Course Code', 'Course Name', 'LTPE', 'Faculty', 'Room', 'Degree', 'Conflicts']];
+      const sorted = [...state.nodes].sort((a, b) => a.color - b.color || a.label.localeCompare(b.label));
+      for (const n of sorted) {
+        const meta = getSlotMeta(n.color);
+        rows.push([
+          n.color > 0 ? `SLOT_${String(n.color).padStart(2, '0')}` : 'UNASSIGNED',
+          `"${meta.name}"`,
+          n.label,
+          n.code || '',
+          `"${(n.desc || '').replace(/"/g, '""')}"`,
+          n.ltpe || '',
+          `"${(n.faculty || '').replace(/"/g, '""')}"`,
+          n.room || '',
+          getDegree(n.id),
+          `"${getNeighbors(n.id).join(' | ')}"`
+        ]);
+      }
+      const csv = rows.map(r => r.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `jain-csbs-timetable-${state.preset}-${state.algorithm}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('CSV timetable exported.');
+    });
+
+    // =====================================================================
+    // 12. BOOTSTRAP
+    // =====================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadPreset('csbs8');
+    });
+  </script>
+</body>
+</html>
