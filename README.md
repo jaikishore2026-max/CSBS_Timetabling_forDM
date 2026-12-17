@@ -1,38 +1,25 @@
-# CSBS Timetabling
+# CSBS Timetabling — Graph Coloring Demo
 
-A browser-based timetable planner that models course conflicts as a graph and assigns conflict-free time slots through graph coloring.
-
-## Features
-
-- Interactive conflict graph with node inspection, dragging, and editable conflict edges
-- DSATUR, Welsh–Powell, and greedy coloring strategies with step-by-step playback
-- CSBS course and lab presets, plus a weekly timetable reference
-- Colored timetable, adjacency matrix, and weekly views
-- Add or remove events and export the schedule as CSV
+A single-page interactive demonstration of exam timetabling as a graph-coloring problem. Courses are vertices, and an edge represents a pair that must not be scheduled in the same slot. The app includes editable conflict graphs, DSATUR / Welsh–Powell / Greedy coloring demonstrations, a step log, colored schedule, adjacency matrix, weekly reference view, and live graph-property analysis.
 
 ## Run locally
 
-No build step or framework is required. From the repository root, start a static web server:
+Open `conflict_free_timetabling_graph_coloring_engine_prototype.html` directly in a modern browser, or serve this directory with any static web server, for example:
 
 ```sh
 python3 -m http.server 8000
 ```
 
-Open <http://localhost:8000/>. The root `index.html` redirects to the existing application file. Internet access is needed for the app's Google Fonts and Tailwind CSS CDN resources.
+Then open `http://localhost:8000/`.
 
-## Public site
+## GitHub Pages
 
-<https://jaikishore2026-max.github.io/CSBS_Timetabling_forDM/>
+The intended deployment is from the repository root, with GitHub Pages configured to deploy using GitHub Actions. The workflow should publish the repository root and be triggered from the `main` branch. The root `index.html` forwards visitors to the full app page.
 
-The application is also available directly at [the app page](https://jaikishore2026-max.github.io/CSBS_Timetabling_forDM/conflict_free_timetabling_graph_coloring_engine_prototype.html).
+## Graph theory analysis notes
 
-## Deployment
+The live panel reports order and size, degree statistics, isolated/pendant vertices, regularity, connected components, handshaking identity, and exact independence/clique numbers for graphs with at most 18 vertices. The three coloring strategies are heuristics: a valid coloring is not by itself proof that the coloring uses the chromatic number. The app displays the general bounds `ω(G) ≤ χ(G) ≤ Δ(G)+1`.
 
-`.github/workflows/static.yml` deploys the repository root to GitHub Pages when changes are pushed to `main`, and supports manual runs from the Actions tab. It uses the official Pages configure, artifact upload, and deploy actions with the required `pages: write` and `id-token: write` permissions. The artifact root must contain `index.html`.
+## Data caveat
 
-If the site returns 404 or a recent change is missing:
-
-1. Check **Actions → Deploy static content to Pages** and confirm the latest run completed successfully.
-2. In **Settings → Pages**, ensure the build and deployment source is **GitHub Actions**.
-3. Confirm the deployment uses the `main` branch and repository root, and that `index.html` is present at the root.
-4. Allow a few minutes for Pages to publish, then reload the public URL.
+Preset course, faculty, room, and weekly timetable information is illustrative project data. Verify all institutional scheduling data and conflict edges with authoritative sources before relying on the generated schedule operationally.

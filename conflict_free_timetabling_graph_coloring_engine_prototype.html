@@ -366,7 +366,7 @@
         <div class="grid grid-cols-1 border border-ink divide-y divide-[#0D0D0D]">
           <button data-algo="dsatur" class="algo-btn text-left px-3 py-2 text-[11px] bg-[#0D0D0D] text-[#F4F1EA] flex items-center justify-between">
             <span>DSATUR <span class="opacity-70">(Saturation Degree)</span></span>
-            <span class="text-[9px] uppercase tracking-widest">Optimal</span>
+            <span class="text-[9px] uppercase tracking-widest">Heuristic</span>
           </button>
           <button data-algo="welsh-powell" class="algo-btn text-left px-3 py-2 text-[11px] bg-transparent text-[#0D0D0D] hover:bg-[#0D0D0D] hover:text-[#F4F1EA] flex items-center justify-between">
             <span>Welsh-Powell <span class="opacity-70">(Max Degree)</span></span>
@@ -428,6 +428,21 @@
     </aside>
   </main>
 
+  <!-- GRAPH THEORY LEARNING PANEL -->
+  <section class="w-full bg-[#ECE7DC]/35 border-b border-ink" aria-labelledby="analysis-title">
+    <div class="px-4 py-3 border-b border-hairline flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 id="analysis-title" class="text-[10px] font-semibold uppercase tracking-[0.2em]">Graph Theory / Live Analysis</h2>
+        <p class="text-[10px] text-[#5A564E] mt-1">Vertex = course · edge = scheduling conflict · valid slot = independent set</p>
+      </div>
+      <span class="text-[9px] uppercase tracking-wider text-[#5A564E]">Updates when the graph changes</span>
+    </div>
+    <div id="graph-analysis" class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" aria-live="polite"></div>
+    <div class="px-4 pb-4 text-[10px] leading-relaxed text-[#5A564E]">
+      <strong class="text-[#0D0D0D]">Coloring note:</strong> DSATUR, Welsh–Powell and Greedy produce proper colorings, but are heuristics and do not generally prove the minimum. The chromatic number χ(G) is the smallest possible number of colors; the maximum clique size ω(G) is a lower bound, and Δ(G)+1 is an upper bound. Exact α(G) and ω(G) are calculated here only for graphs with at most 18 vertices.
+    </div>
+  </section>
+
   <!-- BOTTOM SECTION: 03 / SCHEDULE (Timetable & Adjacency Matrix) -->
   <section class="w-full bg-[#F4F1EA]">
     <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-ink">
@@ -480,7 +495,7 @@
 
   <!-- Minimalist Editorial Footer -->
   <footer class="border-t border-ink px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-[10px] uppercase tracking-widest text-[#5A564E] bg-[#ECE7DC]/40">
-    <span>JAIN FET &middot; CSBS Sem I (2026&ndash;27) &middot; Proper Vertex Coloring Guarantees Zero Overlapping Assignments</span>
+    <span>JAIN FET &middot; CSBS Sem I (2026&ndash;27) &middot; A verified proper coloring prevents overlapping assignments</span>
     <span>Chromatic Bound: &chi;(G) &le; &Delta;(G) + 1</span>
   </footer>
 
@@ -839,6 +854,7 @@
       renderGraph();
       renderInspector();
       renderCheckboxes();
+      renderGraphAnalysis();
       if (state.viewMode === 'timetable') {
         renderTimetable();
       } else if (state.viewMode === 'matrix') {
@@ -848,6 +864,86 @@
       }
       document.getElementById('step-counter').textContent =
         `STEP ${String(state.stepIndex).padStart(2, '0')} / ${String(state.steps.length).padStart(2, '0')}`;
+    }
+
+    function renderGraphAnalysis() {
+      const host = document.getElementById('graph-analysis');
+      if (!host) return;
+      const nodes = state.nodes;
+      const n = nodes.length;
+      const degrees = nodes.map(node => getDegree(node.id));
+      const maxDegree = degrees.length ? Math.max(...degrees) : 0;
+      const isolated = nodes.filter(node => getDegree(node.id) === 0).map(node => node.label);
+      const pendant = nodes.filter(node => getDegree(node.id) === 1).map(node => node.label);
+      const degreeSum = degrees.reduce((sum, value) => sum + value, 0);
+
+      const unseen = new Set(nodes.map(node => node.id));
+      const components = [];
+      while (unseen.size) {
+        const start = unseen.values().next().value;
+        unseen.delete(start);
+        const stack = [start];
+        const component = [];
+        while (stack.length) {
+          const id = stack.pop();
+          component.push(id);
+          for (const neighbor of getNeighbors(id)) {
+            if (unseen.has(neighbor)) { unseen.delete(neighbor); stack.push(neighbor); }
+          }
+        }
+        components.push(component);
+      }
+
+      // Exact maximum independent set and clique by subset enumeration (bounded to n <= 18).
+      let alpha = null, omega = null, maxIndependent = [], maxClique = [];
+      if (n <= 18) {
+        const neighborMasks = nodes.map(node => {
+          let mask = 0;
+          getNeighbors(node.id).forEach(id => { const j = nodes.findIndex(item => item.id === id); if (j >= 0) mask |= (1 << j); });
+          return mask;
+        });
+        let bestIndMask = 0, bestCliqueMask = 0, bestIndSize = 0, bestCliqueSize = 0;
+        for (let mask = 0; mask < (1 << n); mask++) {
+          const size = popcount(mask);
+          if (size < bestIndSize && size < bestCliqueSize) continue;
+          let independent = true, clique = true;
+          for (let i = 0; i < n; i++) if (mask & (1 << i)) {
+            const others = mask & ~(1 << i);
+            if (neighborMasks[i] & others) independent = false;
+            if ((neighborMasks[i] & others) !== others) clique = false;
+            if (!independent && !clique) break;
+          }
+          if (independent && size > bestIndSize) { bestIndSize = size; bestIndMask = mask; }
+          if (clique && size > bestCliqueSize) { bestCliqueSize = size; bestCliqueMask = mask; }
+        }
+        alpha = bestIndSize; omega = bestCliqueSize;
+        maxIndependent = nodes.filter((_, i) => bestIndMask & (1 << i)).map(node => node.label);
+        maxClique = nodes.filter((_, i) => bestCliqueMask & (1 << i)).map(node => node.label);
+      }
+      function popcount(value) { let count = 0; while (value) { value &= value - 1; count++; } return count; }
+      function safe(value) { return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])); }
+      function card(title, value, detail) { return `<article class="border border-hairline bg-[#F4F1EA] p-3"><h3 class="text-[9px] uppercase tracking-[0.16em] text-[#5A564E]">${title}</h3><div class="mt-1 text-lg font-semibold">${value}</div><p class="mt-1 text-[10px] leading-relaxed text-[#5A564E]">${detail}</p></article>`; }
+      const regular = n > 0 && degrees.every(degree => degree === degrees[0]);
+      const coloringValid = countConflicts() === 0;
+      const slotGroups = new Map();
+      for (const node of nodes) if (node.color > 0) {
+        if (!slotGroups.has(node.color)) slotGroups.set(node.color, []);
+        slotGroups.get(node.color).push(node);
+      }
+      const badSlots = [...slotGroups.entries()].filter(([color, group]) => group.some((node, i) => group.slice(i + 1).some(other => hasEdge(node.id, other.id))));
+      const slotDetail = badSlots.length ? `${badSlots.length} slot(s) contain adjacent courses: ${badSlots.map(([c]) => `Slot ${c}`).join(', ')}.` : (slotGroups.size ? 'Every assigned slot is an independent set: no two courses in a slot share an edge.' : 'Run coloring to see the independent course groups.');
+      const handshakingOk = degreeSum === state.edges.length * 2;
+      const exactDetail = n <= 18 ? `Maximum independent set: {${maxIndependent.map(safe).join(', ') || '∅'}}` : 'Exact subset search is limited to 18 vertices.';
+      const cliqueDetail = n <= 18 ? `Maximum clique: {${maxClique.map(safe).join(', ') || '∅'}}` : 'Exact subset search is limited to 18 vertices.';
+      host.innerHTML = [
+        card('|V| / |E|', `${n} / ${state.edges.length}`, `Order and size of the current simple conflict graph. ${components.length} connected component${components.length === 1 ? '' : 's'}.`),
+        card('Degrees / Handshaking', `Σ deg(v) = ${degreeSum}`, `${handshakingOk ? 'Verified' : 'Check needed'}: 2|E| = ${2 * state.edges.length}. Δ(G) = ${maxDegree}; ${isolated.length ? `isolated: ${isolated.map(safe).join(', ')}` : 'no isolated vertices'}; ${pendant.length ? `pendant: ${pendant.map(safe).join(', ')}` : 'no pendant vertices'}.`),
+        card('Regularity / Connectivity', `${regular ? `Regular (${degrees[0]}-regular)` : 'Not regular'} · ${components.length === 1 ? 'Connected' : 'Disconnected'}`, `A graph is connected when every pair of vertices has a path between them. Component sizes: ${components.map(c => c.length).join(', ') || '0'}.`),
+        card('α(G) / Independent Set', alpha === null ? 'Not computed' : `α(G) = ${alpha}`, `${exactDetail} ${slotDetail}`),
+        card('ω(G) / Clique', omega === null ? 'Not computed' : `ω(G) = ${omega}`, `${cliqueDetail} A clique is a set of pairwise adjacent vertices; ω(G) is a lower bound on χ(G).`),
+        card('Coloring / χ(G)', `${new Set(nodes.map(node => node.color).filter(Boolean)).size} colors used`, `${coloringValid ? 'Current assignment is a proper coloring.' : 'Current assignment has conflicts.'} This is not a proof of χ(G). Greedy algorithms may use more colors than the minimum.`),
+        card('Color bound', `ω(G) ≤ χ(G) ≤ ${n ? maxDegree + 1 : 0}`, `For any graph, the clique number is a lower bound and Δ(G)+1 is a general upper bound. Four Color Theorem applies to planar graphs.`)
+      ].join('');
     }
 
     function renderTelemetry() {
